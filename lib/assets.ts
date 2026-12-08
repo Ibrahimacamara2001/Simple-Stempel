@@ -1,7 +1,14 @@
 // Logos und Fotos laden (mit Zwischenspeicher) und Stempelleisten rendern
 import { renderStrip, renderStripOnPhoto } from './stampImage';
 import { has } from './plans';
-import type { Shop } from './types';
+import { PAPER, type Shop } from './types';
+
+/** Farben, wie sie auf der Karte erscheinen (Papier hat eigene) */
+export function cardColors(shop: Pick<Shop, 'card_style' | 'bg_color' | 'fg_color' | 'label_color'>) {
+  return shop.card_style === 'paper'
+    ? { bg: PAPER.bg, fg: PAPER.fg, label: PAPER.label }
+    : { bg: shop.bg_color, fg: shop.fg_color, label: shop.label_color };
+}
 
 const cache = new Map<string, Buffer | null>();
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -26,8 +33,9 @@ export const isPng = (b: Buffer) => b.subarray(0, 4).equals(PNG);
 /** Stempelleiste in Wunschgröße – mit Foto, wenn das Paket es erlaubt */
 export async function stripFor(shop: Shop, filled: number, width: number, height: number): Promise<Buffer> {
   const o = {
-    width, height, goal: shop.stamps_goal, filled, bg: shop.bg_color, accent: shop.accent_color,
+    width, height, goal: shop.stamps_goal, filled, bg: cardColors(shop).bg, accent: shop.accent_color,
     symbol: has(shop, 'design') ? shop.stamp_symbol : 'check' as const,
+    style: shop.card_style || 'foil',
   };
   const photo = has(shop, 'design') ? await fetchImage(shop.strip_photo_url) : null;
   if (photo) {

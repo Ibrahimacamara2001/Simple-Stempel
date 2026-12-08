@@ -1,5 +1,5 @@
 import { HttpError } from './errors';
-import { STAMP_SYMBOLS } from './types';
+import { CARD_STYLES, STAMP_SYMBOLS } from './types';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const text = (v: unknown, max: number, field: string) => {
@@ -57,6 +57,10 @@ export function cleanShopInput(body: Record<string, any>) {
   if ('stamp_symbol' in body) {
     if (!STAMP_SYMBOLS.includes(body.stamp_symbol)) throw new HttpError(400, 'Unbekanntes Stempel-Symbol');
     out.stamp_symbol = body.stamp_symbol;
+  }
+  if ('card_style' in body) {
+    if (!CARD_STYLES.includes(body.card_style)) throw new HttpError(400, 'Unbekannter Kartenstil');
+    out.card_style = body.card_style;
   }
   if ('google_review_url' in body) {
     const u = String(body.google_review_url || '').trim();

@@ -2,6 +2,11 @@ export type ShopLocation = { latitude: number; longitude: number; relevantText?:
 export type Plan = 'start' | 'plus' | 'pro';
 export type StampSymbol = 'check' | 'star' | 'heart' | 'cup' | 'scissors' | 'paw';
 export const STAMP_SYMBOLS: StampSymbol[] = ['check', 'star', 'heart', 'cup', 'scissors', 'paw'];
+export type CardStyle = 'foil' | 'metal' | 'glass' | 'paper';
+export const CARD_STYLES: CardStyle[] = ['foil', 'metal', 'glass', 'paper'];
+export const CARD_STYLE_NAME: Record<CardStyle, string> = { foil: 'Folie', metal: 'Metall', glass: 'Glas', paper: 'Papier' };
+/** Papierkarten haben feste Papierfarben, die Stempelfarbe bleibt frei */
+export const PAPER = { bg: '#efe3cc', fg: '#2b2420', label: '#7a6c5d' };
 
 export type Shop = {
   id: string;
@@ -18,6 +23,7 @@ export type Shop = {
   logo_url: string | null;
   strip_photo_url: string | null;
   stamp_symbol: StampSymbol;
+  card_style: CardStyle;
   locations: ShopLocation[];
   relevant_text: string;
   stamp_cooldown_seconds: number;

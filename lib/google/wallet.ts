@@ -4,6 +4,7 @@ import { config } from '../config';
 import { formatSerial, rewardStatus, type Card, type Shop } from '../types';
 import { has } from '../plans';
 import { referralUrl } from '../apple/pass';
+import { cardColors } from '../assets';
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
 
@@ -63,7 +64,7 @@ export function classBody(shop: Shop) {
     issuerName: shop.name,
     programName: shop.description,
     programLogo: img(shop.logo_url || `${config.baseUrl}/api/img/${shop.slug}/icon.png?v=${v}`, shop.name),
-    hexBackgroundColor: shop.bg_color,
+    hexBackgroundColor: cardColors(shop).bg,
     reviewStatus: 'UNDER_REVIEW',
     countryCode: 'DE',
     multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
@@ -86,7 +87,7 @@ export function objectBody(shop: Shop, card: Card) {
     barcode: { type: 'QR_CODE', value: card.serial, alternateText: formatSerial(card.serial) },
     heroImage: img(`${config.baseUrl}/api/img/${shop.slug}/strip-${card.stamps}.png?v=${v}`,
       `${card.stamps} von ${shop.stamps_goal} Stempeln`),
-    hexBackgroundColor: shop.bg_color,
+    hexBackgroundColor: cardColors(shop).bg,
     textModulesData: [
       { id: 'reward', header: 'Prämie', body: `Nach ${shop.stamps_goal} Stempeln: ${shop.reward_text}` },
       ...(card.last_message ? [{ id: 'news', header: 'Neuigkeiten', body: card.last_message }] : []),

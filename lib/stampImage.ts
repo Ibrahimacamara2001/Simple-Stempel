@@ -2,7 +2,7 @@
 // Ohne Foto komplett ohne Abhängigkeiten; mit Hintergrundfoto wird sharp genutzt.
 import { deflateSync } from 'node:zlib';
 import { crc32 } from './zip';
-import type { StampSymbol } from './types';
+import type { CardStyle, StampSymbol } from './types';
 
 type RGB = [number, number, number];
 
@@ -125,52 +125,157 @@ function symbolDist(sym: StampSymbol, x: number, y: number, s: number): number {
   }
 }
 
-function stamp(cv: Canvas, cx: number, cy: number, r: number, filled: boolean, accent: RGB, ink: RGB, sym: StampSymbol, backdrop = false) {
-  if (filled) {
-    // Heißfolien-Optik: Licht von oben links, Glanzstreifen, dunklere Kante unten rechts
-    const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)) as RGB;
-    const foil = (x: number, y: number): RGB => {
-      const dx = (x - cx) / r, dy = (y - cy) / r;
-      const light = Math.max(0, 1 - Math.hypot(dx + 0.35, dy + 0.42) / 1.25);        // Lichtfleck
-      const streak = Math.max(0, 1 - Math.abs(dx * 0.8 + dy * 0.6 + 0.15) / 0.16) * 0.35; // diagonaler Glanz
-      const shade = Math.max(0, (dx + dy) / 2.2);                                        // Schatten unten rechts
-      return mix(mix(accent, [255, 255, 255], Math.min(0.6, light * 0.55 + streak)), [0, 0, 0], shade * 0.32);
+// ---------- kleine Helfer für Texturen
+const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)) as RGB;
+/** deterministisches Rauschen 0..1 (gleiches Bild bei gleichem Stand) */
+const hash = (x: number, y: number) => {
+  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const vnoise = (x: number, y: number) => {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+
+type Stamp = { cx: number; cy: number; r: number; i: number; accent: RGB; bg: RGB; sym: StampSymbol; backdrop: boolean };
+
+function stampFilled(cv: Canvas, style: CardStyle, { cx, cy, r, i, accent, bg, sym }: Stamp) {
+  const disc = (x: number, y: number) => circle(x, y, cx, cy, r);
+  const symbol = (x: number, y: number) => symbolDist(sym, x - cx, y - cy, r * 0.5);
+  if (style === 'metal') {
+    // gebürstetes Silber, Lichtkegel je nach Winkel
+    const silver = (x: number, y: number): RGB => {
+      const a = Math.atan2(y - cy, x - cx);
+      const t = 0.5 + 0.5 * Math.cos(2 * a + 0.9);
+      return mix(mix([92, 100, 105], [246, 248, 249], t), accent, 0.18);
     };
-    cv.shape(cx, cy, r, foil, 1, (x, y) => circle(x, y, cx, cy, r));
-    const rim = Math.max(1, r * 0.05);
-    cv.shape(cx, cy, r, [255, 255, 255], 0.22, (x, y) => Math.abs(circle(x, y, cx, cy, r - rim * 1.5)) - rim * 0.5); // feiner Prägerand
-    cv.shape(cx, cy, r, ink, 1, (x, y) => symbolDist(sym, x - cx, y - cy, r * 0.5));
-  } else {
-    const ring = Math.max(1.5, r * 0.09);
-    if (backdrop) cv.shape(cx, cy, r, ink, 0.55, (x, y) => circle(x, y, cx, cy, r)); // Kontrast auf Fotos
-    cv.shape(cx, cy, r, accent, 0.6, (x, y) => Math.abs(Math.hypot(x - cx, y - cy) - (r - ring)) - ring);
+    cv.shape(cx, cy, r, silver, 1, disc);
+    cv.shape(cx, cy, r, [255, 255, 255], 0.35, (x, y) => Math.abs(circle(x, y, cx, cy, r - 1.5)) - 0.8);
+    cv.shape(cx, cy, r, bg, 1, symbol);
+    return;
   }
+  if (style === 'glass') {
+    cv.shape(cx, cy, r, [255, 255, 255], 0.9, disc);
+    cv.shape(cx, cy, r, bg, 1, symbol);
+    return;
+  }
+  if (style === 'paper') {
+    // Stempelfarbe: Ring + Symbol, leicht gedreht, mit ungleichmäßigem Farbauftrag
+    const rot = (((i * 37) % 23) - 11) * Math.PI / 180;
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    const rx = (x: number, y: number): [number, number] => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
+    const ring = Math.max(1.5, r * 0.08);
+    const grain = (x: number, y: number) => {
+      const fine = vnoise(x / Math.max(1.2, r * 0.035) + i * 13, y / Math.max(1.2, r * 0.035));
+      const coarse = vnoise(x / (r * 0.35) + i * 7, y / (r * 0.35));
+      return Math.min(1, Math.max(0, (fine * 0.45 + coarse * 0.55 - 0.16) * 2.6)); // meist deckend, vereinzelt Lücken
+    };
+    const inkAt = (x: number, y: number) => {
+      const [X, Y] = rx(x, y);
+      const d = Math.min(Math.abs(circle(X, Y, cx, cy, r - ring)) - ring, symbolDist(sym, X - cx, Y - cy, r * 0.5));
+      return Math.min(1, Math.max(0, 0.5 - d)) * grain(x, y);
+    };
+    for (let y = Math.floor(cy - r - 2); y <= Math.ceil(cy + r + 2); y++)
+      for (let x = Math.floor(cx - r - 2); x <= Math.ceil(cx + r + 2); x++) cv.blend(x, y, accent, inkAt(x + 0.5, y + 0.5) * 0.9);
+    return;
+  }
+  // Folie (Standard): Heißfolienprägung mit Lichtfleck und Glanzstreifen
+  const foil = (x: number, y: number): RGB => {
+    const dx = (x - cx) / r, dy = (y - cy) / r;
+    const light = Math.max(0, 1 - Math.hypot(dx + 0.35, dy + 0.42) / 1.25);
+    const streak = Math.max(0, 1 - Math.abs(dx * 0.8 + dy * 0.6 + 0.15) / 0.16) * 0.35;
+    const shade = Math.max(0, (dx + dy) / 2.2);
+    return mix(mix(accent, [255, 255, 255], Math.min(0.6, light * 0.55 + streak)), [0, 0, 0], shade * 0.32);
+  };
+  cv.shape(cx, cy, r, foil, 1, disc);
+  const rim = Math.max(1, r * 0.05);
+  cv.shape(cx, cy, r, [255, 255, 255], 0.22, (x, y) => Math.abs(circle(x, y, cx, cy, r - rim * 1.5)) - rim * 0.5);
+  cv.shape(cx, cy, r, bg, 1, symbol);
+}
+
+function stampEmpty(cv: Canvas, style: CardStyle, { cx, cy, r, accent, bg, backdrop }: Stamp) {
+  const ring = Math.max(1.5, r * 0.09);
+  const ringDist = (x: number, y: number) => Math.abs(Math.hypot(x - cx, y - cy) - (r - ring)) - ring;
+  if (style === 'metal') {
+    // eingeprägte Mulde: oben dunkel, unten heller Rand
+    cv.shape(cx, cy, r, [0, 0, 0], 0.22, (x, y) => circle(x, y, cx, cy, r));
+    cv.shape(cx, cy, r, [255, 255, 255], 0.16, (x, y) => (y > cy ? Math.abs(circle(x, y, cx, cy, r - 1)) - 1 : 9));
+    return;
+  }
+  if (style === 'glass') { cv.shape(cx, cy, r, [255, 255, 255], 0.5, (x, y) => Math.abs(circle(x, y, cx, cy, r - 1.5)) - 1.2); return; }
+  if (style === 'paper') {
+    // gestrichelter, vorgedruckter Kreis
+    const ink: RGB = [43, 36, 32];
+    cv.shape(cx, cy, r, ink, 0.28, (x, y) => {
+      const a = Math.atan2(y - cy, x - cx);
+      return Math.sin(a * 14) > 0 ? Math.abs(circle(x, y, cx, cy, r - 1.5)) - Math.max(1, r * 0.035) : 9;
+    });
+    return;
+  }
+  if (backdrop) cv.shape(cx, cy, r, bg, 0.55, (x, y) => circle(x, y, cx, cy, r));
+  cv.shape(cx, cy, r, accent, 0.6, ringDist);
+}
+
+/** Hintergrund je Stil auf die Leinwand malen */
+function paintBackground(cv: Canvas, style: CardStyle, bg: RGB, accent: RGB) {
+  const { w, h } = cv;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let c: RGB = bg;
+      if (style === 'metal') {
+        const streak = (vnoise(x / 900, y * 1.7) - 0.5) * 0.16 + (hash(x >> 2, y) - 0.5) * 0.05;
+        const sheen = Math.max(0, 1 - Math.abs((x / w) - (y / h) * 0.4 - 0.32) / 0.35) * 0.22;
+        c = streak > 0 ? mix(bg, [255, 255, 255], streak + sheen) : mix(mix(bg, [255, 255, 255], sheen), [0, 0, 0], -streak);
+      } else if (style === 'glass') {
+        const blob = (bx: number, by: number, rad: number) => Math.max(0, 1 - Math.hypot(x / w - bx, (y / h - by) * (h / w)) / rad);
+        c = mix(c, accent, Math.min(1, blob(0.15, 0.2, 0.42) * 1.2));
+        c = mix(c, [14, 116, 128], Math.min(1, blob(0.88, 0.9, 0.45) * 1.1));
+        c = mix(c, [232, 180, 200], Math.min(1, blob(0.62, 0.05, 0.3)));
+      } else if (style === 'paper') {
+        const n = vnoise(x / 3, y / 3) * 0.5 + vnoise(x / 40, y / 40) * 0.5;
+        c = mix(bg, [120, 92, 60], (n - 0.5) * 0.12 + 0.03);
+      }
+      const i = (y * w + x) * 4;
+      cv.px[i] = c[0]; cv.px[i + 1] = c[1]; cv.px[i + 2] = c[2]; cv.px[i + 3] = 255;
+    }
 }
 
 export type StripOptions = {
   width: number; height: number; goal: number; filled: number;
-  bg: string; accent: string; symbol?: StampSymbol;
+  bg: string; accent: string; symbol?: StampSymbol; style?: CardStyle;
 };
 
 function drawStamps(cv: Canvas, o: StripOptions, backdrop = false) {
+  const style = o.style || 'foil';
   const rows = o.goal <= 6 ? 1 : 2;
   const cols = Math.ceil(o.goal / rows);
   const padX = o.width * 0.06, padY = o.height * 0.12;
   const cellW = (o.width - 2 * padX) / cols;
   const cellH = (o.height - 2 * padY) / rows;
   const r = Math.min(cellW, cellH) * 0.4;
+  if (style === 'glass' && !backdrop) {
+    // Milchglas-Fläche hinter den Stempeln
+    const x0 = padX * 0.6, y0 = padY * 0.55, x1 = o.width - padX * 0.6, y1 = o.height - padY * 0.55, rad = r * 0.5;
+    const hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    cv.shape(mx, my, Math.max(hx, hy), [255, 255, 255], 0.13, (x, y) => box(x - mx, y - my, hx, hy, rad));
+    cv.shape(mx, my, Math.max(hx, hy), [255, 255, 255], 0.3, (x, y) => Math.abs(box(x - mx, y - my, hx, hy, rad)) - 0.8);
+  }
   for (let i = 0; i < o.goal; i++) {
     const row = Math.floor(i / cols), col = i % cols;
     const inRow = row === rows - 1 ? o.goal - cols * (rows - 1) : cols;
     const offset = ((cols - inRow) * cellW) / 2;
-    stamp(cv, padX + offset + cellW * (col + 0.5), padY + cellH * (row + 0.5), r,
-      i < o.filled, hexToRgb(o.accent), hexToRgb(o.bg), o.symbol || 'check', backdrop);
+    const st: Stamp = { cx: padX + offset + cellW * (col + 0.5), cy: padY + cellH * (row + 0.5), r, i,
+      accent: hexToRgb(o.accent), bg: hexToRgb(o.bg), sym: o.symbol || 'check', backdrop };
+    if (i < o.filled) stampFilled(cv, style, st); else stampEmpty(cv, style, st);
   }
 }
 
 /** Stempelleiste auf einfarbigem Hintergrund (ohne Abhängigkeiten) */
 export function renderStrip(o: StripOptions): Buffer {
   const cv = new Canvas(o.width, o.height, hexToRgb(o.bg));
+  if (o.style && o.style !== 'foil') paintBackground(cv, o.style, hexToRgb(o.bg), hexToRgb(o.accent));
   drawStamps(cv, o);
   return cv.png();
 }
@@ -191,6 +296,6 @@ export async function renderStripOnPhoto(photo: Buffer, o: StripOptions): Promis
 /** Pflicht-Icon (Benachrichtigungen, Google-Logo-Ersatz) */
 export function renderIcon(size: number, bg: string, accent: string, symbol: StampSymbol = 'check'): Buffer {
   const cv = new Canvas(size, size, hexToRgb(bg));
-  stamp(cv, size / 2, size / 2, size * 0.38, true, hexToRgb(accent), hexToRgb(bg), symbol);
+  stampFilled(cv, 'foil', { cx: size / 2, cy: size / 2, r: size * 0.38, i: 0, accent: hexToRgb(accent), bg: hexToRgb(bg), sym: symbol, backdrop: false });
   return cv.png();
 }

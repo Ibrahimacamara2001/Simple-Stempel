@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, rememberShop, supabase } from '@/lib/browser';
 import CardPreview, { SYMBOL_CHAR } from '@/components/CardPreview';
 import { PLANS } from '@/lib/plans';
+import { CARD_STYLES, CARD_STYLE_NAME } from '@/lib/types';
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -22,7 +23,7 @@ export default function Setup() {
   const [step, setStep] = useState(1);
   const [f, setF] = useState({
     name: '', slug: '', reward_text: '10. Kaffee gratis', stamps_goal: 10, stamp_symbol: 'cup',
-    bg_color: '#1c1917', accent_color: '#f59e0b', reward_value: '3,50', plan: 'plus',
+    bg_color: '#15282d', accent_color: '#d6a14a', reward_value: '3,50', plan: 'plus', card_style: 'foil',
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,6 +73,12 @@ export default function Setup() {
           </>)}
 
           {step === 2 && (<>
+            <div><label>Kartenstil</label>
+              <div className="style-pick" role="group" aria-label="Kartenstil">
+                {CARD_STYLES.map((cs) => (
+                  <button key={cs} type="button" aria-pressed={f.card_style === cs} onClick={() => setF({ ...f, card_style: cs })}>{CARD_STYLE_NAME[cs]}</button>
+                ))}
+              </div></div>
             <div className="row">
               <div style={{ flex: 1 }}><label>Hintergrund</label><input type="color" value={f.bg_color} onChange={(e) => setF({ ...f, bg_color: e.target.value })} /></div>
               <div style={{ flex: 1 }}><label>Stempel</label><input type="color" value={f.accent_color} onChange={(e) => setF({ ...f, accent_color: e.target.value })} /></div>

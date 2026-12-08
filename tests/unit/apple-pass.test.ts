@@ -46,3 +46,10 @@ test('pass.json: Start-Paket zeigt keine Pro-Funktionen', async () => {
   const keys = p.storeCard.backFields.map((f: any) => f.key);
   assert.ok(!keys.includes('review') && !keys.includes('referral'));
 });
+
+test('pass.json: Papierstil nutzt Papierfarben statt der Shop-Farben', async () => {
+  const { buildPassJson } = await import('../../lib/apple/pass');
+  const p: any = buildPassJson(shopFixture({ card_style: 'paper', bg_color: '#000000' }), cardFixture(), false);
+  assert.equal(p.backgroundColor, 'rgb(239, 227, 204)');
+  assert.equal(p.foregroundColor, 'rgb(43, 36, 32)');
+});

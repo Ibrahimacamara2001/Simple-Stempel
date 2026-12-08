@@ -4,7 +4,7 @@ import { config } from '../config';
 import { createZip } from '../zip';
 import { signDetached } from './cms';
 import { renderIcon, hexToRgb } from '../stampImage';
-import { fetchImage, isPng, stripFor } from '../assets';
+import { cardColors, fetchImage, isPng, stripFor } from '../assets';
 import { has } from '../plans';
 import { formatSerial, rewardStatus, type Card, type Shop } from '../types';
 
@@ -52,9 +52,9 @@ export function buildPassJson(shop: Shop, card: Card, hasLogo: boolean) {
     organizationName: shop.name,
     description: `${shop.name} – ${shop.description}`,
     ...(hasLogo ? {} : { logoText: shop.name }),
-    backgroundColor: rgb(shop.bg_color),
-    foregroundColor: rgb(shop.fg_color),
-    labelColor: rgb(shop.label_color),
+    backgroundColor: rgb(cardColors(shop).bg),
+    foregroundColor: rgb(cardColors(shop).fg),
+    labelColor: rgb(cardColors(shop).label),
     sharingProhibited: true,
     ...(shop.is_demo && shop.expires_at ? { expirationDate: shop.expires_at } : {}),
     barcodes: [{
@@ -93,9 +93,10 @@ export async function buildPkpass(shop: Shop, card: Card): Promise<Buffer> {
   files['strip@3x.png'] = s3;
 
   const sym = has(shop, 'design') ? shop.stamp_symbol : 'check';
-  files['icon.png'] = renderIcon(29, shop.bg_color, shop.accent_color, sym);
-  files['icon@2x.png'] = renderIcon(58, shop.bg_color, shop.accent_color, sym);
-  files['icon@3x.png'] = renderIcon(87, shop.bg_color, shop.accent_color, sym);
+  const iconBg = cardColors(shop).bg;
+  files['icon.png'] = renderIcon(29, iconBg, shop.accent_color, sym);
+  files['icon@2x.png'] = renderIcon(58, iconBg, shop.accent_color, sym);
+  files['icon@3x.png'] = renderIcon(87, iconBg, shop.accent_color, sym);
   if (logo) {
     files['logo.png'] = logo;
     files['logo@2x.png'] = logo;

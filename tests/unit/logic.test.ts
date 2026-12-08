@@ -26,6 +26,8 @@ test('Shop-Eingaben werden geprüft', () => {
   assert.throws(() => cleanShopInput({ bg_color: 'red' }), /#RRGGBB/);
   assert.throws(() => cleanShopInput({ stamps_goal: 50 }), /3 bis 20/);
   assert.throws(() => cleanShopInput({ stamp_symbol: 'bombe' }), /Symbol/);
+  assert.throws(() => cleanShopInput({ card_style: 'neon' }), /Kartenstil/);
+  assert.deepEqual(cleanShopInput({ card_style: 'paper' }), { card_style: 'paper' });
   assert.throws(() => cleanShopInput({ logo_url: 'http://unsicher.de/x.png' }), /https/);
   assert.throws(() => cleanShopInput({ locations: [{ latitude: 200, longitude: 0 }] }), /Koordinaten/);
   assert.throws(() => cleanShopInput({ winback_days: 2 }), /7 bis 365/);

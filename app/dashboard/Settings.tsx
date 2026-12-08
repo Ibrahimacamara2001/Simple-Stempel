@@ -4,6 +4,7 @@ import { api } from '@/lib/browser';
 import CardPreview, { SYMBOL_CHAR } from '@/components/CardPreview';
 import { has } from '@/lib/plans';
 import { supabase } from '@/lib/browser';
+import { CARD_STYLES, CARD_STYLE_NAME } from '@/lib/types';
 
 const SYMBOL_NAME: Record<string, string> = { check: 'Haken', star: 'Stern', heart: 'Herz', cup: 'Tasse', scissors: 'Schere', paw: 'Pfote' };
 
@@ -50,6 +51,7 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
         json: {
           name: f.name, description: f.description, reward_text: f.reward_text, stamps_goal: Number(f.stamps_goal),
           bg_color: f.bg_color, fg_color: f.fg_color, label_color: f.label_color, accent_color: f.accent_color,
+          card_style: f.card_style,
           reward_value_cents: Math.round(parseFloat(String(f.reward_value).replace(',', '.')) * 100) || 0,
           ...(design ? { stamp_symbol: f.stamp_symbol } : {}),
           relevant_text: f.relevant_text, stamp_cooldown_seconds: Number(f.stamp_cooldown_seconds),
@@ -88,6 +90,15 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
             <input type="file" accept="image/png,image/jpeg" onChange={(e) => e.target.files?.[0] && upload('logo', e.target.files[0])} style={{ flex: 1 }} />
             {f.logo_url && <button type="button" className="btn secondary small" onClick={() => upload('logo', 'remove')}>Entfernen</button>}
           </div>
+        </div>
+        <div>
+          <label>Kartenstil</label>
+          <div className="style-pick" role="group" aria-label="Kartenstil">
+            {CARD_STYLES.map((cs) => (
+              <button key={cs} type="button" aria-pressed={f.card_style === cs} onClick={() => setF({ ...f, card_style: cs })}>{CARD_STYLE_NAME[cs]}</button>
+            ))}
+          </div>
+          {f.card_style === 'paper' && <p className="muted small" style={{ margin: '6px 0 0' }}>Papier hat feste Papierfarben. Die Stempel-Farbe bestimmt die Stempelfarbe.</p>}
         </div>
         <div>
           <label>Stempel-Symbol {!design && <span className="muted small">(ab Plus)</span>}</label>

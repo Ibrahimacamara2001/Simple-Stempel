@@ -30,7 +30,7 @@ const inner = handle(async (req) => {
   const input = cleanShopInput({
     name, reward_text: String(body.reward_text || b.reward).slice(0, 60), stamps_goal: b.goal,
     bg_color: body.bg_color || '#1c1917', accent_color: body.accent_color || '#f59e0b',
-    stamp_symbol: body.stamp_symbol || b.symbol, description: 'Test-Stempelkarte',
+    stamp_symbol: body.stamp_symbol || b.symbol, card_style: body.card_style || 'foil', description: 'Test-Stempelkarte',
     relevant_text: 'Das ist deine Test-Karte. So meldet sich die Karte, wenn Gäste in der Nähe sind.',
     stamp_cooldown_seconds: 2,
   });

@@ -20,6 +20,7 @@ export const POST = handle(async (req) => {
     name: body.name, reward_text: body.reward_text, stamps_goal: body.stamps_goal ?? 10,
     ...(body.bg_color ? { bg_color: body.bg_color } : {}), ...(body.accent_color ? { accent_color: body.accent_color } : {}),
     ...(body.stamp_symbol ? { stamp_symbol: body.stamp_symbol } : {}),
+    ...(body.card_style ? { card_style: body.card_style } : {}),
     ...(body.reward_value_cents !== undefined ? { reward_value_cents: body.reward_value_cents } : {}),
   });
   const { data: shop, error } = await db().from('shops').insert({

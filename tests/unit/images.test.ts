@@ -31,3 +31,14 @@ test('Foto-Hintergrund mit sharp', async (t) => {
   const meta = await sharp(out).metadata();
   assert.equal(meta.width, 750); assert.equal(meta.height, 246);
 });
+
+test('Kartenstile: jedes Stilbild ist ein gültiges PNG und unterscheidet sich', async () => {
+  const { CARD_STYLES } = await import('../../lib/types');
+  const seen = new Set<string>();
+  for (const style of CARD_STYLES) {
+    const png = renderStrip({ width: 375, height: 123, goal: 8, filled: 3, bg: '#2a2a2a', accent: '#d6a14a', symbol: 'heart', style });
+    assert.ok(isPng(png), style);
+    seen.add(png.toString('base64'));
+  }
+  assert.equal(seen.size, CARD_STYLES.length);
+});
