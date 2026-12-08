@@ -50,11 +50,11 @@ class Canvas {
     this.px[i + 3] = Math.round(oa * 255);
   }
   /** Form über Distanzfunktion zeichnen (negativ = innen), mit Kantenglättung */
-  shape(cx: number, cy: number, r: number, c: RGB, alpha: number, dist: (x: number, y: number) => number) {
+  shape(cx: number, cy: number, r: number, c: RGB | ((x: number, y: number) => RGB), alpha: number, dist: (x: number, y: number) => number) {
     for (let y = Math.floor(cy - r - 2); y <= Math.ceil(cy + r + 2); y++)
       for (let x = Math.floor(cx - r - 2); x <= Math.ceil(cx + r + 2); x++) {
         const cov = Math.min(1, Math.max(0, 0.5 - dist(x + 0.5, y + 0.5)));
-        this.blend(x, y, c, cov * alpha);
+        if (cov > 0) this.blend(x, y, typeof c === 'function' ? c(x + 0.5, y + 0.5) : c, cov * alpha);
       }
   }
   png() { return encodePng(this.w, this.h, this.px); }
@@ -127,7 +127,18 @@ function symbolDist(sym: StampSymbol, x: number, y: number, s: number): number {
 
 function stamp(cv: Canvas, cx: number, cy: number, r: number, filled: boolean, accent: RGB, ink: RGB, sym: StampSymbol, backdrop = false) {
   if (filled) {
-    cv.shape(cx, cy, r, accent, 1, (x, y) => circle(x, y, cx, cy, r));
+    // Heißfolien-Optik: Licht von oben links, Glanzstreifen, dunklere Kante unten rechts
+    const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)) as RGB;
+    const foil = (x: number, y: number): RGB => {
+      const dx = (x - cx) / r, dy = (y - cy) / r;
+      const light = Math.max(0, 1 - Math.hypot(dx + 0.35, dy + 0.42) / 1.25);        // Lichtfleck
+      const streak = Math.max(0, 1 - Math.abs(dx * 0.8 + dy * 0.6 + 0.15) / 0.16) * 0.35; // diagonaler Glanz
+      const shade = Math.max(0, (dx + dy) / 2.2);                                        // Schatten unten rechts
+      return mix(mix(accent, [255, 255, 255], Math.min(0.6, light * 0.55 + streak)), [0, 0, 0], shade * 0.32);
+    };
+    cv.shape(cx, cy, r, foil, 1, (x, y) => circle(x, y, cx, cy, r));
+    const rim = Math.max(1, r * 0.05);
+    cv.shape(cx, cy, r, [255, 255, 255], 0.22, (x, y) => Math.abs(circle(x, y, cx, cy, r - rim * 1.5)) - rim * 0.5); // feiner Prägerand
     cv.shape(cx, cy, r, ink, 1, (x, y) => symbolDist(sym, x - cx, y - cy, r * 0.5));
   } else {
     const ring = Math.max(1.5, r * 0.09);
