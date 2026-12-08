@@ -333,8 +333,7 @@ export async function renderStripWithProduct(product: Buffer, o: StripOptions, p
   return sharp(flat).composite(safe.filter((l): l is NonNullable<typeof l> => !!l)).png().toBuffer();
 }
 
-type SharpFn = typeof import('sharp').default;
-async function clipLayer(sharp: SharpFn, l: { input: Buffer; left: number; top: number }, W: number, H: number) {
+async function clipLayer(sharp: (input: Buffer) => import('sharp').Sharp, l: { input: Buffer; left: number; top: number }, W: number, H: number) {
   const m = await sharp(l.input).metadata();
   const w = m.width!, h = m.height!;
   const x0 = Math.max(0, -l.left), y0 = Math.max(0, -l.top);
