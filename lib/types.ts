@@ -22,6 +22,8 @@ export type Shop = {
   accent_color: string;
   logo_url: string | null;
   strip_photo_url: string | null;
+  /** Freigestelltes Produktfoto, ersetzt das Symbol auf gestempelten Feldern */
+  stamp_image_url: string | null;
   stamp_symbol: StampSymbol;
   card_style: CardStyle;
   locations: ShopLocation[];

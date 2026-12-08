@@ -5,7 +5,7 @@ import { useRef } from 'react';
 type Props = {
   shop: { name: string; reward_text: string; stamps_goal: number; bg_color: string; fg_color: string;
           label_color: string; accent_color: string; logo_url?: string | null;
-          stamp_symbol?: string | null; strip_photo_url?: string | null; card_style?: string | null };
+          stamp_symbol?: string | null; strip_photo_url?: string | null; stamp_image_url?: string | null; card_style?: string | null };
   stamps: number;
   name?: string | null;
 };
@@ -61,9 +61,9 @@ export default function CardPreview({ shop, stamps, name }: Props) {
         </div>
         <div className="stamps" style={{ ['--cols' as string]: cols, ...photo }}>
           {Array.from({ length: shop.stamps_goal }, (_, i) => (
-            <div key={i} className={`dot ${i < stamps ? 'on' : 'off'}`}
+            <div key={i} className={`dot ${i < stamps ? 'on' : 'off'}${i < stamps && shop.stamp_image_url ? ' product' : ''}`}
               style={{ ['--tilt' as string]: `${((i * 37) % 23) - 11}deg`, ...(i >= stamps && shop.strip_photo_url ? { background: 'rgba(0,0,0,.45)' } : {}) }}>
-              {i < stamps ? mark : ''}
+              {i < stamps ? (shop.stamp_image_url ? <img src={shop.stamp_image_url} alt="" /> : mark) : ''}
             </div>
           ))}
         </div>

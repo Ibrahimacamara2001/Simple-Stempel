@@ -247,14 +247,29 @@ export type StripOptions = {
   bg: string; accent: string; symbol?: StampSymbol; style?: CardStyle;
 };
 
-function drawStamps(cv: Canvas, o: StripOptions, backdrop = false) {
-  const style = o.style || 'foil';
+/** Mittelpunkte und Radius aller Stempelfelder */
+export function stampSlots(o: Pick<StripOptions, 'width' | 'height' | 'goal'>) {
   const rows = o.goal <= 6 ? 1 : 2;
   const cols = Math.ceil(o.goal / rows);
   const padX = o.width * 0.06, padY = o.height * 0.12;
   const cellW = (o.width - 2 * padX) / cols;
   const cellH = (o.height - 2 * padY) / rows;
   const r = Math.min(cellW, cellH) * 0.4;
+  const slots = Array.from({ length: o.goal }, (_, i) => {
+    const row = Math.floor(i / cols), col = i % cols;
+    const inRow = row === rows - 1 ? o.goal - cols * (rows - 1) : cols;
+    const offset = ((cols - inRow) * cellW) / 2;
+    return { cx: padX + offset + cellW * (col + 0.5), cy: padY + cellH * (row + 0.5), r };
+  });
+  return { slots, r, padX, padY };
+}
+
+/** Leichte, aber feste Drehung je Feld – wirkt wie von Hand gestempelt */
+export const stampTilt = (i: number) => ((i * 37) % 23) - 11;
+
+function drawStamps(cv: Canvas, o: StripOptions, backdrop = false, skipFilled = false) {
+  const style = o.style || 'foil';
+  const { slots, r, padX, padY } = stampSlots(o);
   if (style === 'glass' && !backdrop) {
     // Milchglas-Fläche hinter den Stempeln
     const x0 = padX * 0.6, y0 = padY * 0.55, x1 = o.width - padX * 0.6, y1 = o.height - padY * 0.55, rad = r * 0.5;
@@ -262,14 +277,10 @@ function drawStamps(cv: Canvas, o: StripOptions, backdrop = false) {
     cv.shape(mx, my, Math.max(hx, hy), [255, 255, 255], 0.13, (x, y) => box(x - mx, y - my, hx, hy, rad));
     cv.shape(mx, my, Math.max(hx, hy), [255, 255, 255], 0.3, (x, y) => Math.abs(box(x - mx, y - my, hx, hy, rad)) - 0.8);
   }
-  for (let i = 0; i < o.goal; i++) {
-    const row = Math.floor(i / cols), col = i % cols;
-    const inRow = row === rows - 1 ? o.goal - cols * (rows - 1) : cols;
-    const offset = ((cols - inRow) * cellW) / 2;
-    const st: Stamp = { cx: padX + offset + cellW * (col + 0.5), cy: padY + cellH * (row + 0.5), r, i,
-      accent: hexToRgb(o.accent), bg: hexToRgb(o.bg), sym: o.symbol || 'check', backdrop };
-    if (i < o.filled) stampFilled(cv, style, st); else stampEmpty(cv, style, st);
-  }
+  slots.forEach(({ cx, cy }, i) => {
+    const st: Stamp = { cx, cy, r, i, accent: hexToRgb(o.accent), bg: hexToRgb(o.bg), sym: o.symbol || 'check', backdrop };
+    if (i < o.filled) { if (!skipFilled) stampFilled(cv, style, st); } else stampEmpty(cv, style, st);
+  });
 }
 
 /** Stempelleiste auf einfarbigem Hintergrund (ohne Abhängigkeiten) */
@@ -291,6 +302,47 @@ export async function renderStripOnPhoto(photo: Buffer, o: StripOptions): Promis
     .composite([{ input: cv.png() }])
     .png()
     .toBuffer();
+}
+
+/**
+ * Stempelleiste mit freigestelltem Produktfoto auf jedem gestempelten Feld
+ * (mit Schatten und leichter Drehung). Offene Felder bleiben Ringe.
+ */
+export async function renderStripWithProduct(product: Buffer, o: StripOptions, photo: Buffer | null = null): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  const cv = new Canvas(o.width, o.height, photo ? null : hexToRgb(o.bg));
+  if (!photo && o.style && o.style !== 'foil') paintBackground(cv, o.style, hexToRgb(o.bg), hexToRgb(o.accent));
+  drawStamps(cv, o, !!photo, true);
+  const { slots, r } = stampSlots(o);
+  const size = Math.max(8, Math.round(r * 2.3));
+  const item = await sharp(product).ensureAlpha().resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const layers: { input: Buffer; left: number; top: number }[] = [];
+  for (let i = 0; i < Math.min(o.filled, slots.length); i++) {
+    const turned = await sharp(item).rotate(stampTilt(i), { background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer({ resolveWithObject: true });
+    const { width: w, height: h } = turned.info;
+    const shadow = await sharp(turned.data).linear([0, 0, 0, 0.38], [0, 0, 0, 0]).blur(Math.max(0.6, r * 0.09)).png().toBuffer();
+    const left = Math.round(slots[i].cx - w / 2), top = Math.round(slots[i].cy - h / 2);
+    layers.push({ input: shadow, left, top: top + Math.round(r * 0.12) }, { input: turned.data, left, top });
+  }
+  const base = photo
+    ? sharp(photo).resize(o.width, o.height, { fit: 'cover', position: 'attention' }).modulate({ brightness: 0.62 }).composite([{ input: cv.png(), left: 0, top: 0 }])
+    : sharp(cv.png());
+  const flat = await base.png().toBuffer();
+  // sharp schneidet Ebenen nicht selbst zu: über den Rand ragende Teile vorher kappen
+  const safe = await Promise.all(layers.map(async (l) => clipLayer(sharp, l, o.width, o.height)));
+  return sharp(flat).composite(safe.filter((l): l is NonNullable<typeof l> => !!l)).png().toBuffer();
+}
+
+type SharpFn = typeof import('sharp').default;
+async function clipLayer(sharp: SharpFn, l: { input: Buffer; left: number; top: number }, W: number, H: number) {
+  const m = await sharp(l.input).metadata();
+  const w = m.width!, h = m.height!;
+  const x0 = Math.max(0, -l.left), y0 = Math.max(0, -l.top);
+  const x1 = Math.min(w, W - l.left), y1 = Math.min(h, H - l.top);
+  if (x1 <= x0 || y1 <= y0) return null;
+  if (x0 === 0 && y0 === 0 && x1 === w && y1 === h) return l;
+  const input = await sharp(l.input).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).png().toBuffer();
+  return { input, left: l.left + x0, top: l.top + y0 };
 }
 
 /** Pflicht-Icon (Benachrichtigungen, Google-Logo-Ersatz) */

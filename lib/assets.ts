@@ -1,5 +1,5 @@
 // Logos und Fotos laden (mit Zwischenspeicher) und Stempelleisten rendern
-import { renderStrip, renderStripOnPhoto } from './stampImage';
+import { renderStrip, renderStripOnPhoto, renderStripWithProduct } from './stampImage';
 import { has } from './plans';
 import { PAPER, type Shop } from './types';
 
@@ -38,6 +38,10 @@ export async function stripFor(shop: Shop, filled: number, width: number, height
     style: shop.card_style || 'foil',
   };
   const photo = has(shop, 'design') ? await fetchImage(shop.strip_photo_url) : null;
+  const product = has(shop, 'design') ? await fetchImage(shop.stamp_image_url) : null;
+  if (product) {
+    try { return await renderStripWithProduct(product, o, photo); } catch (e) { console.error('Produkt-Stempel', e); }
+  }
   if (photo) {
     try { return await renderStripOnPhoto(photo, o); } catch (e) { console.error('Foto-Leiste', e); }
   }

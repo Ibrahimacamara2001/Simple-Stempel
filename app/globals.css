@@ -176,3 +176,9 @@ td, th { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line
 .style-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .style-pick button { font: inherit; font-weight: 600; padding: 10px 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
 .style-pick button[aria-pressed="true"] { background: var(--brand); color: var(--brand-text); border-color: var(--brand); }
+
+/* Produktfoto als Stempel: kein Kreis, nur das freigestellte Produkt mit Schatten */
+.wcard .dot.on.product { background: none !important; box-shadow: none !important; -webkit-mask-image: none !important; mask-image: none !important;
+  mix-blend-mode: normal !important; opacity: 1 !important; overflow: visible; }
+.wcard .dot.on.product img { width: 112%; height: 112%; object-fit: contain; transform: rotate(var(--tilt, 0deg));
+  filter: drop-shadow(0 5px 5px rgba(0,0,0,.35)); }

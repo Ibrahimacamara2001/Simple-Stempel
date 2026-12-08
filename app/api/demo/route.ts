@@ -11,13 +11,14 @@ import { preflight, withCors } from '@/lib/cors';
 export const runtime = 'nodejs';
 export const OPTIONS = preflight;
 
-const BRANCHEN: Record<string, { reward: string; goal: number; symbol: string }> = {
-  cafe: { reward: '10. Kaffee gratis', goal: 10, symbol: 'cup' },
-  baeckerei: { reward: 'Jedes 10. Gebäck gratis', goal: 10, symbol: 'heart' },
+const BRANCHEN: Record<string, { reward: string; goal: number; symbol: string; product?: string }> = {
+  cafe: { reward: '10. Kaffee gratis', goal: 10, symbol: 'cup', product: 'kaffee' },
+  acai: { reward: '6. Bowl gratis', goal: 6, symbol: 'heart', product: 'acai' },
+  baeckerei: { reward: 'Jedes 10. Gebäck gratis', goal: 10, symbol: 'heart', product: 'croissant' },
   barber: { reward: '8. Schnitt geschenkt', goal: 8, symbol: 'scissors' },
   friseur: { reward: 'Pflege-Upgrade gratis', goal: 6, symbol: 'scissors' },
   nagelstudio: { reward: 'Gratis Nail-Art', goal: 6, symbol: 'star' },
-  pizzeria: { reward: '10. Pizza aufs Haus', goal: 10, symbol: 'star' },
+  pizzeria: { reward: '10. Pizza aufs Haus', goal: 10, symbol: 'star', product: 'pizza' },
   tierbedarf: { reward: 'Leckerli-Tüte gratis', goal: 8, symbol: 'paw' },
 };
 
@@ -30,12 +31,13 @@ const inner = handle(async (req) => {
   const input = cleanShopInput({
     name, reward_text: String(body.reward_text || b.reward).slice(0, 60), stamps_goal: b.goal,
     bg_color: body.bg_color || '#1c1917', accent_color: body.accent_color || '#f59e0b',
-    stamp_symbol: body.stamp_symbol || b.symbol, card_style: body.card_style || 'foil', description: 'Test-Stempelkarte',
+    stamp_symbol: body.stamp_symbol === 'photo' ? b.symbol : body.stamp_symbol || b.symbol, card_style: body.card_style || 'foil', description: 'Test-Stempelkarte',
     relevant_text: 'Das ist deine Test-Karte. So meldet sich die Karte, wenn Gäste in der Nähe sind.',
     stamp_cooldown_seconds: 2,
   });
   const { data: shop, error } = await db().from('shops').insert({
-    ...input, slug: `demo-${randomBytes(5).toString('hex')}`, is_demo: true, plan: 'pro', subscription_status: 'comped',
+    ...input, stamp_image_url: body.stamp_symbol === 'photo' && b.product ? `${config.baseUrl}/stamps/${b.product}.png` : null,
+    slug: `demo-${randomBytes(5).toString('hex')}`, is_demo: true, plan: 'pro', subscription_status: 'comped',
     expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
   }).select('*').single();
   if (error) throw new HttpError(500, 'Test-Karte konnte nicht erstellt werden');

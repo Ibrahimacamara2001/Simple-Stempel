@@ -27,7 +27,7 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
     );
   }
 
-  async function upload(kind: 'logo' | 'photo', file: File | 'remove') {
+  async function upload(kind: 'logo' | 'photo' | 'stamp', file: File | 'remove') {
     setMsg(null); setBusy(true);
     const fd = new FormData();
     fd.set('kind', kind);
@@ -37,7 +37,7 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
     const body = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setMsg({ kind: 'err', text: body.error || 'Upload fehlgeschlagen' });
-    setF({ ...f, logo_url: body.shop.logo_url || '', strip_photo_url: body.shop.strip_photo_url });
+    setF({ ...f, logo_url: body.shop.logo_url || '', strip_photo_url: body.shop.strip_photo_url, stamp_image_url: body.shop.stamp_image_url });
     setMsg({ kind: 'ok', text: file === 'remove' ? 'Entfernt.' : 'Hochgeladen. Die Karten deiner Gäste werden aktualisiert.' });
     onSaved();
   }
@@ -110,6 +110,14 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
           </div>
         </div>
         <div>
+          <label>Produktfoto als Stempel {!design && <span className="muted small">(ab Plus)</span>}</label>
+          <p className="muted small" style={{ margin: '0 0 6px' }}>Zum Beispiel Ihr Kaffee oder Ihre Bowl. Am besten vor einfarbigem Hintergrund fotografiert, den Hintergrund entfernen wir automatisch. Ersetzt das Symbol.</p>
+          <div className="row">
+            <input type="file" accept="image/png,image/jpeg" disabled={!design} onChange={(e) => e.target.files?.[0] && upload('stamp', e.target.files[0])} style={{ flex: 1 }} />
+            {f.stamp_image_url && <button type="button" className="btn secondary small" onClick={() => upload('stamp', 'remove')}>Entfernen</button>}
+          </div>
+        </div>
+        <div>
           <label>Foto hinter den Stempeln {!design && <span className="muted small">(ab Plus)</span>}</label>
           <div className="row">
             <input type="file" accept="image/png,image/jpeg" disabled={!design} onChange={(e) => e.target.files?.[0] && upload('photo', e.target.files[0])} style={{ flex: 1 }} />
@@ -123,7 +131,7 @@ export default function Settings({ shop, onSaved }: { shop: any; onSaved: () => 
       </div>
 
       <div className="stack">
-        <CardPreview shop={{ ...f, stamps_goal: Number(f.stamps_goal) || 10, logo_url: f.logo_url || null, strip_photo_url: design ? f.strip_photo_url : null }} stamps={Math.min(3, Number(f.stamps_goal) || 3)} name="Max" />
+        <CardPreview shop={{ ...f, stamps_goal: Number(f.stamps_goal) || 10, logo_url: f.logo_url || null, strip_photo_url: design ? f.strip_photo_url : null, stamp_image_url: design ? f.stamp_image_url : null }} stamps={Math.min(3, Number(f.stamps_goal) || 3)} name="Max" />
 
         <div className="panel stack">
           <h2>Standorte</h2>

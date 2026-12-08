@@ -42,3 +42,36 @@ test('Kartenstile: jedes Stilbild ist ein gültiges PNG und unterscheidet sich',
   }
   assert.equal(seen.size, CARD_STYLES.length);
 });
+
+test('Produktfoto als Stempel: Größe stimmt, Stand ändert das Bild', async (t) => {
+  let sharp: any;
+  try { sharp = (await import('sharp')).default; } catch { t.skip('sharp nicht installiert'); return; }
+  const { renderStripWithProduct } = await import('../../lib/stampImage');
+  const { readFileSync } = await import('node:fs');
+  const product = readFileSync(new URL('../../public/stamps/kaffee.png', import.meta.url));
+  const o = { width: 1125, height: 369, goal: 10, bg: '#15282d', accent: '#d6a14a', style: 'paper' as const };
+  const a = await renderStripWithProduct(product, { ...o, filled: 3 });
+  const b = await renderStripWithProduct(product, { ...o, filled: 4 });
+  const meta = await sharp(a).metadata();
+  assert.equal(meta.width, 1125); assert.equal(meta.height, 369);
+  assert.notDeepEqual(a, b);
+  // auch über einem Hintergrundfoto und mit allen Feldern gestempelt
+  const photo = await sharp({ create: { width: 900, height: 300, channels: 3, background: '#884422' } }).jpeg().toBuffer();
+  const full = await renderStripWithProduct(product, { ...o, goal: 6, filled: 6 }, photo);
+  assert.equal((await sharp(full).metadata()).width, 1125);
+});
+
+test('Hintergrund entfernen: einfarbiger Rand wird durchsichtig, Motiv bleibt', async () => {
+  const { removeBackground } = await import('../../lib/imageUpload');
+  const w = 40, h = 40, px = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, inside = Math.hypot(x - 20, y - 20) < 10;
+    px.set(inside ? [120, 60, 20, 255] : [250, 250, 248, 255], i);
+  }
+  assert.equal(removeBackground(px, w, h), true);
+  assert.equal(px[3], 0);                          // Ecke durchsichtig
+  assert.equal(px[(20 * w + 20) * 4 + 3], 255);    // Mitte bleibt
+  // unruhiger Rand (kein Studiofoto) → nichts entfernen
+  const noisy = new Uint8Array(w * h * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 97) % 256));
+  assert.equal(removeBackground(noisy, w, h), false);
+});
