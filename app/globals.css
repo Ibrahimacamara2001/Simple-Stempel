@@ -118,7 +118,7 @@ td, th { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line
 .wcard .val { font-size: 1.1rem; }
 .wcard .stamps {
   display: grid; gap: 10px; margin: 18px -18px; padding: 16px 18px;
-  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 }
 .wcard .dot { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-weight: 700; }
 .wcard .dot.on { color: var(--bg); }
