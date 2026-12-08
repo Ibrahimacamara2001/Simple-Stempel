@@ -16,18 +16,19 @@ export default async function DemoPage({ params, searchParams }: {
   if (!found || !found.shop.is_demo) notFound();
   const { card, shop } = found;
   const q = `?t=${encodeURIComponent(card.auth_token)}`;
+  // Schließen führt zurück zur Website, von der die Test-Karte kam
+  const website = process.env.WEBSITE_URL || 'https://simple-stempel-webseite.vercel.app';
 
   return (
-    <main className="wrap narrow stack">
-      <div style={{ textAlign: 'center' }}>
-        <h1>Deine Test-Karte</h1>
-        <p className="muted">1. Karte ins Wallet holen · 2. unten selbst stempeln · 3. zusehen, wie sich die Karte live aktualisiert. Nach 24 Stunden ist sie wieder weg.</p>
-      </div>
-      <div className="stack">
-        {config.apple.enabled && <a className="btn big" href={`/api/pass/${card.serial}${q}`}>Zu Apple Wallet hinzufügen</a>}
-        {config.google.enabled && <a className="btn big secondary" href={`/api/google/${card.serial}${q}`}>Zu Google Wallet hinzufügen</a>}
-      </div>
-      <DemoStamper shop={shop} serial={card.serial} token={card.auth_token} initial={card.stamps} />
+    <main className="demo">
+      <DemoStamper shop={shop} serial={card.serial} token={card.auth_token} initial={card.stamps}
+        orderUrl="/registrieren?paket=plus" closeUrl={website}
+        wallet={(config.apple.enabled || config.google.enabled) && (
+          <div className="demo-actions">
+            {config.apple.enabled && <a className="btn big secondary" href={`/api/pass/${card.serial}${q}`}>Apple Wallet</a>}
+            {config.google.enabled && <a className="btn big secondary" href={`/api/google/${card.serial}${q}`}>Google Wallet</a>}
+          </div>
+        )} />
     </main>
   );
 }

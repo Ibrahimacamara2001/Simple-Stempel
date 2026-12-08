@@ -182,3 +182,12 @@ td, th { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line
   mix-blend-mode: normal !important; opacity: 1 !important; overflow: visible; }
 .wcard .dot.on.product img { width: 112%; height: 112%; object-fit: contain; transform: rotate(var(--tilt, 0deg));
   filter: drop-shadow(0 5px 5px rgba(0,0,0,.35)); }
+
+/* Test-Karte: Karte und Knöpfe in genau derselben Breite, ohne Überschrift */
+.demo { width: min(420px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0 56px; display: flex; flex-direction: column; gap: 14px; }
+.demo .holo, .demo .wcard { width: 100%; }
+.demo .holo { margin: 0 0 10px; }
+.demo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.demo-actions .btn.big { padding: 14px 10px; }
+.btn.gold { background: #d6a14a; color: #15282d; }
+.btn.gold:hover { background: #c8923c; }
