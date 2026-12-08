@@ -1,0 +1,36 @@
+{
+  "name": "stempelkarte",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Digitale Stempelkarten für Apple Wallet und Google Wallet – Multi-Shop",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "sample-pass": "tsx --env-file=.env.local scripts/sample-pass.mts",
+    "test": "tsx --test tests/unit/*.test.ts",
+    "test:db": "bash tests/sql/run.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
+    "next": "^15.5.0",
+    "pdf-lib": "^1.17.1",
+    "qr-scanner": "^1.4.2",
+    "qrcode": "^1.5.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "sharp": "^0.34.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.3",
+    "tsx": "^4.19.0"
+  }
+}
